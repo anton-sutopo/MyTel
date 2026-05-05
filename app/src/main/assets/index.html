@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>File Transfer</title>
+  <style>
+    body { font-family: sans-serif; padding: 10px; }
+    h2 { margin-top: 20px; }
+    .file {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px;
+      border-bottom: 1px solid #ccc;
+    }
+    button { padding: 6px 10px; }
+  </style>
+</head>
+<body>
+
+<h2>Upload</h2>
+<input type="file" id="fileInput">
+<button onclick="upload()">Upload</button>
+<div id="progress"></div>
+
+<h2>Files</h2>
+<div id="files">Loading...</div>
+
+<script>
+async function loadFiles() {
+  let res = await fetch('/list');
+  let files = await res.json();
+
+  let html = '';
+  files.forEach(f => {
+    html += `
+      <div class="file">
+        <span>${f.name}</span>
+ 	<a href="/download?name=${encodeURIComponent(f.name)}">Download</a>
+      <button onclick="del('${encodeURIComponent(f.name)}')">Delete</button>
+      </div>
+    `;
+  });
+
+  document.getElementById('files').innerHTML = html || "No files";
+}
+
+async function del(name) {
+  if (!confirm("Delete " + name + "?")) return;
+
+  await fetch('/delete?name=' + name);
+
+  loadFiles();
+}
+
+function upload() {
+  let input = document.getElementById('fileInput');
+  let file = input.files[0];
+  if (!file) return;
+
+  let xhr = new XMLHttpRequest();
+  let form = new FormData();
+
+  form.append("file", file);
+  form.append("filename", file.name); // ✅ ADD THIS
+  xhr.upload.onprogress = e => {
+    if (e.lengthComputable) {
+      let percent = Math.round((e.loaded / e.total) * 100);
+      document.getElementById('progress').innerText = percent + "%";
+    }
+  };
+
+  xhr.onload = () => {
+    document.getElementById('progress').innerText = "Done";
+    input.value = "";
+    loadFiles();
+  };
+
+  xhr.open("POST", "/upload");
+  xhr.send(form);
+}
+
+// initial load
+loadFiles();
+</script>
+
+</body>
+</html>
